@@ -102,7 +102,7 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   build_runner: ^2.13.1
   riverpod_generator: ^4.0.3
-  freezed: ^3.2.5
+  freezed: 3.2.5
   json_serializable: ^6.9.0
   path_provider_platform_interface: ^2.1.2
   plugin_platform_interface: ^2.1.8

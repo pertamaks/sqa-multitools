@@ -16,6 +16,8 @@ import 'sqa_floating_bar.dart';
 import '../../core/providers/capture_key_provider.dart';
 import 'sqa_annotation_stage.dart';
 import 'sqa_design_tokens.dart';
+import 'sqa_selection_badge_helper.dart';
+import 'sqa_selection_resize_helper.dart';
 
 class SqaCaptureOverlay extends ConsumerStatefulWidget {
   final CaptureOverlayDelegate delegate;
@@ -25,6 +27,8 @@ class SqaCaptureOverlay extends ConsumerStatefulWidget {
   final Widget Function(BuildContext context, CaptureMode mode)?
   instructionBuilder;
   final ValueChanged<Offset?>? onBarOffsetChanged;
+  final VoidCallback? onCopySelection;
+  final VoidCallback? onSaveSelection;
 
   const SqaCaptureOverlay({
     super.key,
@@ -34,6 +38,8 @@ class SqaCaptureOverlay extends ConsumerStatefulWidget {
     this.trailingActionsBuilder,
     this.instructionBuilder,
     this.onBarOffsetChanged,
+    this.onCopySelection,
+    this.onSaveSelection,
   });
 
   @override
@@ -45,6 +51,9 @@ class _SqaCaptureOverlayState extends ConsumerState<SqaCaptureOverlay>
   late AnimationController _animationController;
   Offset? _startPos;
   Offset? _currentPos;
+  SelectionResizeHandle? _activeResizeHandle;
+  Rect? _resizeStartRect;
+  Offset? _resizeStartPos;
   final ValueNotifier<Offset?> _barOffsetNotifier = ValueNotifier<Offset?>(
     null,
   );
@@ -400,6 +409,19 @@ class _SqaCaptureOverlayState extends ConsumerState<SqaCaptureOverlay>
             widget.delegate.captureMode == CaptureMode.scrolling) &&
         !widget.delegate.isSelectingMonitor) {
       final startPos = details.localPosition;
+      final existingRect = widget.delegate.selectionRect;
+      if (existingRect != null) {
+        final handle = SelectionResizeHelper.hitTest(existingRect, startPos);
+        if (handle != null) {
+          setState(() {
+            _activeResizeHandle = handle;
+            _resizeStartRect = existingRect;
+            _resizeStartPos = startPos;
+          });
+          return;
+        }
+      }
+
       widget.delegate.setSelection(null, widget.delegate.lockedDisplay);
 
       setState(() {
@@ -416,6 +438,21 @@ class _SqaCaptureOverlayState extends ConsumerState<SqaCaptureOverlay>
     if ((widget.delegate.captureMode == CaptureMode.area ||
             widget.delegate.captureMode == CaptureMode.scrolling) &&
         !widget.delegate.isSelectingMonitor) {
+      if (_activeResizeHandle != null &&
+          _resizeStartRect != null &&
+          _resizeStartPos != null) {
+        final delta = details.localPosition - _resizeStartPos!;
+        final bounds = Offset.zero & MediaQuery.of(context).size;
+        final newRect = SelectionResizeHelper.resize(
+          _resizeStartRect!,
+          _activeResizeHandle!,
+          delta,
+          bounds: bounds,
+        );
+        widget.delegate.setSelection(newRect, widget.delegate.lockedDisplay);
+        return;
+      }
+
       final currentPos = details.localPosition;
       setState(() {
         _currentPos = Offset(
@@ -428,6 +465,18 @@ class _SqaCaptureOverlayState extends ConsumerState<SqaCaptureOverlay>
 
   void _onAreaDragEnd(DragEndDetails details) {
     if (widget.delegate.isRecording || widget.delegate.countdownSeconds > 0) {
+      return;
+    }
+    if (_activeResizeHandle != null) {
+      final updatedRect = widget.delegate.selectionRect;
+      setState(() {
+        _activeResizeHandle = null;
+        _resizeStartRect = null;
+        _resizeStartPos = null;
+      });
+      if (updatedRect != null) {
+        _teleportBarToRect(updatedRect);
+      }
       return;
     }
     if (widget.delegate.selectionRect == null &&
@@ -473,11 +522,37 @@ class _SqaCaptureOverlayState extends ConsumerState<SqaCaptureOverlay>
         focusNode: _focusNode,
         autofocus: true,
         onKeyEvent: (node, event) {
-          if (event is KeyDownEvent &&
-              event.logicalKey == LogicalKeyboardKey.escape) {
-            // Call cancel via delegate (which eventually calls cancelOverlay/stopCapture)
-            widget.delegate.cancelOverlay();
-            return KeyEventResult.handled;
+          if (event is KeyDownEvent) {
+            if (event.logicalKey == LogicalKeyboardKey.escape) {
+              // Call cancel via delegate (which eventually calls cancelOverlay/stopCapture)
+              widget.delegate.cancelOverlay();
+              return KeyEventResult.handled;
+            }
+            if (HardwareKeyboard.instance.isControlPressed) {
+              if (event.logicalKey == LogicalKeyboardKey.keyZ) {
+                if (widget.delegate.annotations.isNotEmpty) {
+                  widget.delegate.removeAnnotation(
+                    widget.delegate.annotations.last,
+                  );
+                }
+                return KeyEventResult.handled;
+              }
+              final hasSelection =
+                  widget.delegate.selectionRect != null ||
+                  widget.delegate.captureMode == CaptureMode.fullScreen;
+              if (event.logicalKey == LogicalKeyboardKey.keyC &&
+                  hasSelection &&
+                  widget.onCopySelection != null) {
+                widget.onCopySelection!();
+                return KeyEventResult.handled;
+              }
+              if (event.logicalKey == LogicalKeyboardKey.keyS &&
+                  hasSelection &&
+                  widget.onSaveSelection != null) {
+                widget.onSaveSelection!();
+                return KeyEventResult.handled;
+              }
+            }
           }
           return KeyEventResult.ignored;
         },
@@ -527,6 +602,60 @@ class _SqaCaptureOverlayState extends ConsumerState<SqaCaptureOverlay>
 
             // Instructions
             if (showInstruction && !delegate.isCapturing) _buildInstruction(),
+
+            // Dynamic Selection Size Badge
+            if (selectionRect != null && !delegate.isCapturing)
+              ValueListenableBuilder<Offset?>(
+                valueListenable: _barOffsetNotifier,
+                builder: (context, barPosition, _) {
+                  const badgeSize = Size(88, 24);
+                  final screenSize = MediaQuery.of(context).size;
+                  final Rect? barRect = barPosition != null
+                      ? Rect.fromLTWH(
+                          barPosition.dx,
+                          barPosition.dy,
+                          delegate.isCompactLayout ? 260.0 : 520.0,
+                          SqaTokens.floatingBarHeight,
+                        )
+                      : null;
+                  final badgePos = SelectionBadgeHelper.computePosition(
+                    selectionRect: selectionRect,
+                    badgeSize: badgeSize,
+                    screenSize: screenSize,
+                    floatingBarRect: barRect,
+                  );
+                  return Positioned(
+                    left: badgePos.dx,
+                    top: badgePos.dy,
+                    child: IgnorePointer(
+                      child: Container(
+                        height: badgeSize.height,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.78),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.18),
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          '${selectionRect.width.round()} × ${selectionRect.height.round()}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
 
             // Floating Bar
             ValueListenableBuilder<Offset?>(

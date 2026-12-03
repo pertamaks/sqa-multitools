@@ -37,7 +37,7 @@ This is a modular plugin for SQA-Multitools, utilizing the standard `SqaPlugin` 
 ## 3. System Features (Functional Requirements)
 ### Capture Modes
 - **Full Screen**: Capture any selected monitor in its entirety.
-- **Selected Area**: User-defined rectangular region of the desktop.
+- **Selected Area**: User-defined rectangular region of the desktop, with 8-handle resizing before recording starts and a dynamic corner size badge (`W × H`) that repositions to avoid overlapping the floating bar.
 - **Scrolling Capture (Long Screenshot)**: Record a scrollable area and stitch frames into a single high-fidelity long screenshot. Uses sequential pairwise normalized cross-correlation (NCC) to eliminate drift, central active region projections, zero-disk in-memory frame extraction (`-f image2pipe`), and immediate mouse passthrough for seamless background scrolling. Supports both vertical and horizontal scroll directions.
 
 ### Recording Controls

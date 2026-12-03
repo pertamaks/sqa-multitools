@@ -73,6 +73,26 @@ class _ScreenshotOverlayState extends ConsumerState<ScreenshotOverlay> {
 
     return SqaCaptureOverlay(
       delegate: _ScreenshotDelegate(state, notifier, _annotationsNotifier),
+      onCopySelection: () async {
+        if (isCapturing) return;
+        await notifier.finalize(shouldCopy: true);
+        if (!context.mounted) return;
+        SqaToast.show(
+          context,
+          'Screenshot copied to clipboard',
+          type: SqaToastType.success,
+        );
+      },
+      onSaveSelection: () async {
+        if (isCapturing) return;
+        await notifier.finalize();
+        if (!context.mounted) return;
+        SqaToast.show(
+          context,
+          'Screenshot saved to folder',
+          type: SqaToastType.success,
+        );
+      },
       toolbarBuilder: (context) => [
         Consumer(
           builder: (context, ref, child) {

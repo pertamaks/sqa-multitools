@@ -7,6 +7,7 @@ import '../../core/models/screenshot_tool.dart';
 import '../../core/models/click_ripple.dart';
 import 'sqa_selection_painter.dart';
 import 'sqa_design_tokens.dart';
+import 'sqa_selection_resize_helper.dart';
 
 /// Internal controller for high-performance drawing.
 /// Bypasses the widget rebuild cycle for real-time annotation feedback.
@@ -80,6 +81,7 @@ class SqaAnnotationStage extends StatefulWidget {
 
   final Key? captureKey;
   final bool textHasBackground;
+  final VoidCallback? onTextEditingFinished;
 
   const SqaAnnotationStage({
     super.key,
@@ -103,6 +105,7 @@ class SqaAnnotationStage extends StatefulWidget {
     this.onAreaDragEnd,
     this.captureKey,
     this.textHasBackground = false,
+    this.onTextEditingFinished,
   });
 
   @override
@@ -113,9 +116,12 @@ class _SqaAnnotationStageState extends State<SqaAnnotationStage> {
   final _DrawingController _drawingController = _DrawingController();
   Timer? _laserPruneTimer;
   Annotation? _hoveredAnnotation;
+  SelectionResizeHandle? _hoveredResizeHandle;
+  bool _isResizingSelection = false;
 
   // Text Tool State
   Rect? _textInputRect;
+  Annotation? _editingTextAnnotation;
   late TextEditingController _textController;
   late FocusNode _textFocusNode;
 
@@ -139,21 +145,71 @@ class _SqaAnnotationStageState extends State<SqaAnnotationStage> {
   void _submitText(String text) {
     if (text.trim().isNotEmpty && _textInputRect != null) {
       final rect = _textInputRect!;
-      final newAnnotation = Annotation(
-        tool: ScreenshotTool.text,
-        points: [rect.topLeft], // Store top-left for anchoring
-        color: widget.annotationColor,
-        text: text,
-        strokeWidth: rect
-            .width, // We hijack strokeWidth to store the maxWidth for wrapping
-        hasBackground: widget.textHasBackground,
-      );
+      final newAnnotation = _editingTextAnnotation != null
+          ? _editingTextAnnotation!.copyWith(
+              text: text,
+              strokeWidth: rect.width,
+            )
+          : Annotation(
+              tool: ScreenshotTool.text,
+              points: [rect.topLeft], // Store top-left for anchoring
+              color: widget.annotationColor,
+              text: text,
+              strokeWidth: rect
+                  .width, // We hijack strokeWidth to store the maxWidth for wrapping
+              hasBackground: widget.textHasBackground,
+            );
       widget.onAnnotationAdded(newAnnotation);
     }
     setState(() {
       _textInputRect = null;
+      _editingTextAnnotation = null;
       _textController.clear();
     });
+    widget.onTextEditingFinished?.call();
+  }
+
+  void _onDoubleTapDown(TapDownDetails details) {
+    final hit = _hoveredAnnotation;
+    if (hit == null || hit.tool != ScreenshotTool.text) return;
+
+    final origin =
+        hit.points.isNotEmpty ? hit.points.first : details.localPosition;
+    final width = hit.strokeWidth > 20 ? hit.strokeWidth : 200.0;
+
+    widget.onAnnotationRemoved(hit);
+    setState(() {
+      _editingTextAnnotation = hit;
+      _hoveredAnnotation = null;
+      _textInputRect = Rect.fromLTWH(origin.dx, origin.dy, width, 40);
+      _textController.text = hit.text ?? '';
+      _textController.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _textController.text.length,
+      );
+    });
+    _textFocusNode.requestFocus();
+  }
+
+  void _onTapUp(TapUpDetails details) {
+    if (_textInputRect != null) {
+      _textFocusNode.unfocus();
+      return;
+    }
+    if (widget.currentTool == ScreenshotTool.text &&
+        widget.canDraw &&
+        _hoveredAnnotation == null) {
+      setState(() {
+        _editingTextAnnotation = null;
+        _textInputRect = Rect.fromLTWH(
+          details.localPosition.dx,
+          details.localPosition.dy,
+          300.0,
+          40.0,
+        );
+      });
+      _textFocusNode.requestFocus();
+    }
   }
 
   @override
@@ -167,6 +223,17 @@ class _SqaAnnotationStageState extends State<SqaAnnotationStage> {
   }
 
   void _onHover(Offset position) {
+    final resizeHit =
+        (widget.selectionRect != null &&
+            widget.annotations.isEmpty &&
+            !widget.isRecording &&
+            !widget.isCapturing)
+        ? SelectionResizeHelper.hitTest(widget.selectionRect!, position)
+        : null;
+    if (resizeHit != _hoveredResizeHandle) {
+      setState(() => _hoveredResizeHandle = resizeHit);
+    }
+
     if (widget.currentTool != ScreenshotTool.eraser &&
         widget.currentTool != ScreenshotTool.pointer &&
         widget.currentTool != ScreenshotTool.text) {
@@ -289,6 +356,20 @@ class _SqaAnnotationStageState extends State<SqaAnnotationStage> {
       return;
     }
 
+    if (widget.selectionRect != null &&
+        widget.annotations.isEmpty &&
+        !widget.isRecording &&
+        !widget.isCapturing &&
+        SelectionResizeHelper.hitTest(
+              widget.selectionRect!,
+              details.localPosition,
+            ) !=
+            null) {
+      _isResizingSelection = true;
+      widget.onAreaDragStart?.call(details);
+      return;
+    }
+
     if (widget.canDraw && widget.currentTool == ScreenshotTool.eraser) {
       final hit = _findAnnotationAt(details.localPosition);
       if (hit != null) {
@@ -348,6 +429,11 @@ class _SqaAnnotationStageState extends State<SqaAnnotationStage> {
   }
 
   void _onPanUpdate(DragUpdateDetails details) {
+    if (_isResizingSelection) {
+      widget.onAreaDragUpdate?.call(details);
+      return;
+    }
+
     if (_movingAnnotationNotifier.value != null) {
       final ann = _movingAnnotationNotifier.value!;
       final newPoints = ann.points.map((p) => p + details.delta).toList();
@@ -387,6 +473,12 @@ class _SqaAnnotationStageState extends State<SqaAnnotationStage> {
   }
 
   void _onPanEnd(DragEndDetails details) {
+    if (_isResizingSelection) {
+      _isResizingSelection = false;
+      widget.onAreaDragEnd?.call(details);
+      return;
+    }
+
     _stopLaserPruning();
 
     if (_movingAnnotationNotifier.value != null) {
@@ -447,10 +539,18 @@ class _SqaAnnotationStageState extends State<SqaAnnotationStage> {
       children: [
         // Custom Paint Surface
         MouseRegion(
+          cursor: _hoveredResizeHandle != null
+              ? SelectionResizeHelper.cursorForHandle(_hoveredResizeHandle!)
+              : MouseCursor.defer,
           onHover: (event) => _onHover(event.localPosition),
-          onExit: (_) => setState(() => _hoveredAnnotation = null),
+          onExit: (_) => setState(() {
+            _hoveredAnnotation = null;
+            _hoveredResizeHandle = null;
+          }),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
+            onTapUp: _onTapUp,
+            onDoubleTapDown: _onDoubleTapDown,
             onPanStart: _onPanStart,
             onPanUpdate: _onPanUpdate,
             onPanEnd: _onPanEnd,
@@ -491,44 +591,88 @@ class _SqaAnnotationStageState extends State<SqaAnnotationStage> {
             left: _textInputRect!.left,
             top: _textInputRect!.top,
             width: _textInputRect!.width,
-            child: TextField(
-              onTapOutside: (_) {},
-              controller: _textController,
-              focusNode: _textFocusNode,
-              autofocus: true,
-              maxLines: null,
-              keyboardType: TextInputType.multiline,
-              textInputAction: TextInputAction.newline,
-              style: TextStyle(
-                color: widget.annotationColor,
-                fontSize: SqaTokens.fontSizeLarge,
-                fontWeight: FontWeight.bold,
-              ),
-              decoration: InputDecoration(
-                border: OutlineInputBorder(
-                  borderSide: BorderSide(
-                    color: widget.annotationColor.withValues(alpha: 0.5),
-                    style: BorderStyle.solid,
-                  ),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderSide: BorderSide(
-                    color: widget.annotationColor.withValues(alpha: 0.5),
-                    style: BorderStyle.solid,
-                  ),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderSide: BorderSide(
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                TextField(
+                  onTapOutside: (_) {},
+                  controller: _textController,
+                  focusNode: _textFocusNode,
+                  autofocus: true,
+                  maxLines: null,
+                  keyboardType: TextInputType.multiline,
+                  textInputAction: TextInputAction.newline,
+                  style: TextStyle(
                     color: widget.annotationColor,
-                    style: BorderStyle.solid,
+                    fontSize: SqaTokens.fontSizeLarge,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  decoration: InputDecoration(
+                    border: OutlineInputBorder(
+                      borderSide: BorderSide(
+                        color: widget.annotationColor.withValues(alpha: 0.5),
+                        style: BorderStyle.solid,
+                      ),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderSide: BorderSide(
+                        color: widget.annotationColor.withValues(alpha: 0.5),
+                        style: BorderStyle.solid,
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderSide: BorderSide(
+                        color: widget.annotationColor,
+                        style: BorderStyle.solid,
+                      ),
+                    ),
+                    contentPadding: const EdgeInsets.all(SqaTokens.spacingSmall),
+                    fillColor: widget.textHasBackground
+                        ? widget.annotationColor.withValues(alpha: 0.25)
+                        : Colors.transparent,
+                    filled: true,
                   ),
                 ),
-                contentPadding: const EdgeInsets.all(SqaTokens.spacingSmall),
-                fillColor: widget.textHasBackground
-                    ? widget.annotationColor.withValues(alpha: 0.25)
-                    : Colors.transparent,
-                filled: true,
-              ),
+                Positioned(
+                  right: -5,
+                  top: 0,
+                  bottom: 0,
+                  width: 10,
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.resizeLeftRight,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onHorizontalDragUpdate: (details) {
+                        setState(() {
+                          final newWidth = (_textInputRect!.width +
+                                  details.delta.dx)
+                              .clamp(60.0, 1200.0);
+                          _textInputRect = Rect.fromLTWH(
+                            _textInputRect!.left,
+                            _textInputRect!.top,
+                            newWidth,
+                            _textInputRect!.height,
+                          );
+                        });
+                      },
+                      child: Center(
+                        child: Container(
+                          width: 4,
+                          height: 20,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(2),
+                            border: Border.all(
+                              color: widget.annotationColor,
+                              width: 1,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
       ],

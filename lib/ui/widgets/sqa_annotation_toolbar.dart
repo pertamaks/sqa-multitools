@@ -61,12 +61,9 @@ class SqaAnnotationToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SqaFloatingBar(
-      leading: leading,
-      trailing: trailing,
-      children: [
-        // Tools Section
-        ...enabledTools.expand((tool) {
+    final items = <Widget>[
+      // Tools Section
+      ...enabledTools.expand((tool) {
           final info = _getToolInfo(tool);
           final toolButton = SqaFloatingBarButton(
             icon: info.icon,
@@ -119,7 +116,20 @@ class SqaAnnotationToolbar extends StatelessWidget {
           tooltip: 'Clear All',
           onPressed: onClear,
         ),
-      ],
+    ];
+
+    if (SqaFloatingBarScope.of(context) != null) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: items,
+      );
+    }
+
+    return SqaFloatingBar(
+      leading: leading,
+      trailing: trailing,
+      children: items,
     );
   }
 

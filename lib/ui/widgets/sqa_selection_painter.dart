@@ -597,7 +597,7 @@ class SqaSelectionPainter extends CustomPainter {
       text: TextSpan(
         text: ann.text ?? '',
         style: const TextStyle(
-          fontSize: SqaTokens.fontSizeMedium,
+          fontSize: SqaTokens.fontSizeLarge,
           fontWeight: FontWeight.bold,
         ),
       ),

@@ -762,38 +762,55 @@ class ScreenshotNotifier extends _$ScreenshotNotifier {
         stack,
       );
     } finally {
-      // Restore UI State
-      await windowManager.setOpacity(0.01);
-      await coordinator.waitForSync(resize: false, move: false);
+      final wasHidden = _wasHiddenBeforeOverlay;
+      _wasHiddenBeforeOverlay = false;
 
-      await _restoreWindowInternal();
-      await coordinator.waitForSync(resize: true, move: false, frame: false);
-
-      state = state.copyWith(
-        isCapturing: false,
-        isOverlayVisible: false,
-        selectionRect: null,
-        lockedDisplay: null,
-        annotations: [],
-      );
-      ref.read(isScreenshotProcessingProvider.notifier).set(false);
-
-      await coordinator.waitForSync(resize: false, move: false, frame: true);
-      final theme = ref.read(themeSettingsProvider);
-
-      await Future.wait([
-        if (!Platform.isLinux) windowManager.setAsFrameless(),
-        if (!Platform.isLinux) windowManager.setHasShadow(false),
-        windowManager.setAlwaysOnTop(theme.alwaysOnTop),
-        _safeSetIgnoreMouseEvents(false),
-      ]);
-
-      // Now either re-hide (if window was hidden before overlay) or reveal.
-      if (_wasHiddenBeforeOverlay) {
-        _wasHiddenBeforeOverlay = false;
+      if (wasHidden) {
         await windowManager.setOpacity(0.0);
         await WindowUtils.safeHide();
+        await _restoreWindowInternal();
+        state = state.copyWith(
+          isCapturing: false,
+          isOverlayVisible: false,
+          selectionRect: null,
+          lockedDisplay: null,
+          annotations: [],
+        );
+        ref.read(isScreenshotProcessingProvider.notifier).set(false);
+        final theme = ref.read(themeSettingsProvider);
+        await Future.wait([
+          if (!Platform.isLinux) windowManager.setAsFrameless(),
+          if (!Platform.isLinux) windowManager.setHasShadow(false),
+          windowManager.setAlwaysOnTop(theme.alwaysOnTop),
+          _safeSetIgnoreMouseEvents(false),
+        ]);
       } else {
+        // Restore UI State
+        await windowManager.setOpacity(0.01);
+        await coordinator.waitForSync(resize: false, move: false);
+
+        await _restoreWindowInternal();
+        await coordinator.waitForSync(resize: true, move: false, frame: false);
+
+        state = state.copyWith(
+          isCapturing: false,
+          isOverlayVisible: false,
+          selectionRect: null,
+          lockedDisplay: null,
+          annotations: [],
+        );
+        ref.read(isScreenshotProcessingProvider.notifier).set(false);
+
+        await coordinator.waitForSync(resize: false, move: false, frame: true);
+        final theme = ref.read(themeSettingsProvider);
+
+        await Future.wait([
+          if (!Platform.isLinux) windowManager.setAsFrameless(),
+          if (!Platform.isLinux) windowManager.setHasShadow(false),
+          windowManager.setAlwaysOnTop(theme.alwaysOnTop),
+          _safeSetIgnoreMouseEvents(false),
+        ]);
+
         // DWM 1-pixel resize hack: ALWAYS flush the swap chain after returning from
         // a (potentially different-DPI) overlay window. Without this, the Flutter
         // renderer keeps the wrong pixel-ratio and the toolbar UI is visually

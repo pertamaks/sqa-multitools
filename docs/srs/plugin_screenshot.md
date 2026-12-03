@@ -38,6 +38,7 @@ This is a modular plugin for SQA-Multitools, utilizing the standard `SqaPlugin` 
 ### Take Screenshot
 - **Description:** Capture a high-quality image of the desktop or selected region using native FFI-based extraction (`silent_frozen_canvas.dart`) for zero-distortion multi-monitor capture.
 - **Inputs:** User clicks the "Crop" icon or uses a global hotkey (area capture toggle, fullscreen capture).
+- **Selection & Controls:** Selected area supports 8-handle resizing (4 corners + 4 edge midpoints), a dynamic corner size badge (`W × H`) that repositions to avoid overlapping the floating bar, and keyboard shortcuts (`Ctrl+C` to copy, `Ctrl+S` to save, `Ctrl+Z` to undo the last annotation).
 - **Processing:** DirectX/GDI background extraction encodes frame data into an image format (PNG/JPG/WebP). No longer depends on FFmpeg for capture.
 - **Outputs:** An image file saved or copied to the clipboard.
 
@@ -45,7 +46,7 @@ This is a modular plugin for SQA-Multitools, utilizing the standard `SqaPlugin` 
 - **Description:** Allow users to draw shapes, lines, arrows, and text on the screen or preview.
 - **Tools:** Pen, Line, Arrow, Rectangle, Text, Eraser.
 - **Color Selection:** A palette or picker to choose annotation colors.
-- **Interactivity:** Real-time feedback during drawing.
+- **Interactivity:** Real-time feedback during drawing, `Ctrl+Z` undo for the last annotation, double-click on hovered text annotations to edit inline, and a right-edge drag handle on text input to resize the wrap width.
 
 ### Screenshot Hub
 - **Description**: Centralized dashboard to configure and trigger captures, and manage recent files.

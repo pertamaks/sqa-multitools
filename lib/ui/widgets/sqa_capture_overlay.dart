@@ -314,8 +314,19 @@ class _SqaCaptureOverlayState extends ConsumerState<SqaCaptureOverlay>
       return;
     }
 
+    final localCursor = Offset(
+      cursor.dx - windowPos.dx,
+      cursor.dy - windowPos.dy,
+    );
+    final isOverResizeHandle =
+        !delegate.isRecording &&
+        delegate.selectionRect != null &&
+        delegate.annotations.isEmpty &&
+        SelectionResizeHelper.hitTest(delegate.selectionRect!, localCursor) !=
+            null;
+
     final isPointerMode = delegate.currentTool == ScreenshotTool.pointer;
-    if (!isPointerMode) {
+    if (!isPointerMode || isOverResizeHandle) {
       if (_isIgnoring) {
         _isIgnoring = false;
         await delegate.setIgnoreMouseEvents(false);
@@ -598,6 +609,7 @@ class _SqaCaptureOverlayState extends ConsumerState<SqaCaptureOverlay>
               onAreaDragUpdate: _onAreaDragUpdate,
               onAreaDragEnd: _onAreaDragEnd,
               textHasBackground: delegate.textHasBackground,
+              onTextEditingFinished: () => _focusNode.requestFocus(),
             ),
 
             // Instructions

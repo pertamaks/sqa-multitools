@@ -81,6 +81,7 @@ class SqaAnnotationStage extends StatefulWidget {
 
   final Key? captureKey;
   final bool textHasBackground;
+  final VoidCallback? onTextEditingFinished;
 
   const SqaAnnotationStage({
     super.key,
@@ -104,6 +105,7 @@ class SqaAnnotationStage extends StatefulWidget {
     this.onAreaDragEnd,
     this.captureKey,
     this.textHasBackground = false,
+    this.onTextEditingFinished,
   });
 
   @override
@@ -164,6 +166,7 @@ class _SqaAnnotationStageState extends State<SqaAnnotationStage> {
       _editingTextAnnotation = null;
       _textController.clear();
     });
+    widget.onTextEditingFinished?.call();
   }
 
   void _onDoubleTapDown(TapDownDetails details) {
@@ -186,6 +189,27 @@ class _SqaAnnotationStageState extends State<SqaAnnotationStage> {
       );
     });
     _textFocusNode.requestFocus();
+  }
+
+  void _onTapUp(TapUpDetails details) {
+    if (_textInputRect != null) {
+      _textFocusNode.unfocus();
+      return;
+    }
+    if (widget.currentTool == ScreenshotTool.text &&
+        widget.canDraw &&
+        _hoveredAnnotation == null) {
+      setState(() {
+        _editingTextAnnotation = null;
+        _textInputRect = Rect.fromLTWH(
+          details.localPosition.dx,
+          details.localPosition.dy,
+          300.0,
+          40.0,
+        );
+      });
+      _textFocusNode.requestFocus();
+    }
   }
 
   @override
@@ -525,6 +549,7 @@ class _SqaAnnotationStageState extends State<SqaAnnotationStage> {
           }),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
+            onTapUp: _onTapUp,
             onDoubleTapDown: _onDoubleTapDown,
             onPanStart: _onPanStart,
             onPanUpdate: _onPanUpdate,

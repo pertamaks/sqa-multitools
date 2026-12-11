@@ -178,6 +178,14 @@ class _ScreenshotViewState extends ConsumerState<ScreenshotView> {
                                     icon: Symbols.image,
                                     label: 'Format: ${state.format}',
                                   ),
+                                  const SizedBox(
+                                    height: SqaTokens.spacingSmall,
+                                  ),
+                                  ConfigSnippet(
+                                    icon: Symbols.keyboard,
+                                    label:
+                                        'Use Print Screen button: ${hotkeys.ssAreaPrintScreen ? 'Yes' : 'No'}',
+                                  ),
                                 ],
                               ),
                             ],

@@ -8,6 +8,7 @@ import '../../../ui/widgets/sqa_card.dart';
 import '../../../ui/widgets/sqa_dependency_card.dart';
 import '../../../ui/widgets/sqa_dropdown.dart';
 import '../../../ui/widgets/sqa_hotkey_field.dart';
+import '../../../ui/widgets/sqa_switch.dart';
 import '../../../ui/widgets/sqa_settings_tile.dart';
 import '../../../ui/widgets/sqa_toast.dart';
 import '../providers/screenshot_provider.dart';
@@ -171,6 +172,40 @@ class ScreenshotSettings extends ConsumerWidget {
                     );
                   }
                 },
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: SqaTokens.spacingMedium,
+                  vertical: SqaTokens.spacingSmall,
+                ),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Use Print Screen button',
+                            style: TextStyle(fontWeight: FontWeight.w500),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Bind Print Screen key directly to Area Capture',
+                            style: TextStyle(fontSize: 12, color: Colors.grey),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SqaSwitch(
+                      value: ref.watch(hotkeySettingsProvider).ssAreaPrintScreen,
+                      onChanged: (value) {
+                        ref
+                            .read(hotkeySettingsProvider.notifier)
+                            .setSsAreaPrintScreen(value);
+                      },
+                    ),
+                  ],
+                ),
               ),
               const Divider(height: 1, indent: 0),
               SqaHotkeyField(

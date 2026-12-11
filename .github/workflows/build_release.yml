@@ -52,6 +52,20 @@ jobs:
           name: windows-release
           path: sqa-multitools-*-windows.zip
 
+      - name: Build Store MSIX
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: dart run msix:create --store
+
+      - name: Install msstore-cli
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: winget install Microsoft.StoreCLI --accept-source-agreements --accept-package-agreements
+
+      - name: Publish to Microsoft Store
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          msstore reconfigure --tenantId "${{ secrets.MSSTORE_TENANT_ID }}" --clientId "${{ secrets.MSSTORE_CLIENT_ID }}" --clientSecret "${{ secrets.MSSTORE_CLIENT_SECRET }}"
+          msstore publish build\windows\x64\runner\Release\sqa_multitools.msix -id "${{ secrets.MSSTORE_PRODUCT_ID }}"
+
   build-linux:
     runs-on: ubuntu-latest
     steps:

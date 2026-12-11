@@ -41,7 +41,7 @@ class LicenseService {
 
   // TO THE USER: Set your Cloudflare Worker URL here
   static const String _workerUrl =
-      'https://sqa-license-worker.hohok.workers.dev';
+      'https://sqa-license-worker.pertamaks.workers.dev';
 
   LicenseService(this._prefs);
 

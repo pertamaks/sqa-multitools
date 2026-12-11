@@ -61,6 +61,7 @@ class PreferencesService {
   static const String keyHotkeyAreaRecord = 'hotkey_area_record';
   static const String keyHotkeySsFullscreen = 'hotkey_ss_fullscreen';
   static const String keyHotkeySsArea = 'hotkey_ss_area';
+  static const String keyHotkeySsAreaPrintScreen = 'hotkey_ss_area_print_screen';
   static const String keyHotkeySsLong = 'hotkey_ss_long';
   static const String keyHotkeyRecFullscreen = 'hotkey_rec_fullscreen';
   static const String keyAppOpacity = 'app_opacity';
@@ -195,6 +196,14 @@ class PreferencesService {
 
   Future<void> setShowTaskbarIcon(bool value) async {
     await _prefs.setBool(keyShowTaskbarIcon, value);
+  }
+
+  bool getSsAreaPrintScreen() {
+    return _prefs.getBool(keyHotkeySsAreaPrintScreen) ?? false;
+  }
+
+  Future<void> setSsAreaPrintScreen(bool value) async {
+    await _prefs.setBool(keyHotkeySsAreaPrintScreen, value);
   }
 
   bool getLinuxSystemIntegration() {

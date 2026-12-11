@@ -6,6 +6,7 @@ import 'package:material_symbols_icons/material_symbols_icons.dart';
 import '../../../core/services/preferences_service.dart';
 import '../../../core/services/coffee_shop_service.dart';
 import '../../../core/services/logging_service.dart';
+import '../../../core/services/update_service.dart';
 import '../../../core/providers/hotkey_provider.dart';
 import '../../../core/providers/version_provider.dart';
 import '../../../core/providers/auto_start_provider.dart';
@@ -886,14 +887,15 @@ class _SystemAboutSection extends ConsumerWidget {
                   ],
                 ),
               ),
-              SqaButton.tonal(
-                label: 'Check for Updates',
-                icon: Symbols.sync,
-                isLoading: updateState is AsyncLoading,
-                onPressed: () {
-                  ref.read(updateStateProvider.notifier).checkForUpdates();
-                },
-              ),
+              if (!UpdateService.isStoreMsix)
+                SqaButton.tonal(
+                  label: 'Check for Updates',
+                  icon: Symbols.sync,
+                  isLoading: updateState is AsyncLoading,
+                  onPressed: () {
+                    ref.read(updateStateProvider.notifier).checkForUpdates();
+                  },
+                ),
             ],
           ),
           const SizedBox(height: SqaTokens.spacingLarge),

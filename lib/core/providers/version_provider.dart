@@ -19,6 +19,10 @@ class UpdateState extends _$UpdateState {
   }
 
   Future<void> checkForUpdates() async {
+    if (UpdateService.isStoreMsix) {
+      state = const AsyncValue.data(null);
+      return;
+    }
     state = const AsyncValue.loading();
 
     try {

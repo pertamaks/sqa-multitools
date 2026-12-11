@@ -14,6 +14,7 @@ class HotkeySettings {
   final HotkeyInfo? ssArea;
   final HotkeyInfo? ssLong;
   final HotkeyInfo? recFullscreen;
+  final bool ssAreaPrintScreen;
 
   const HotkeySettings({
     this.showToolbar,
@@ -24,6 +25,7 @@ class HotkeySettings {
     this.ssArea,
     this.ssLong,
     this.recFullscreen,
+    this.ssAreaPrintScreen = false,
   });
 
   HotkeySettings copyWith({
@@ -35,6 +37,7 @@ class HotkeySettings {
     HotkeyInfo? ssArea,
     HotkeyInfo? ssLong,
     HotkeyInfo? recFullscreen,
+    bool? ssAreaPrintScreen,
     bool clearSsFullscreen = false,
     bool clearSsArea = false,
     bool clearSsLong = false,
@@ -63,6 +66,7 @@ class HotkeySettings {
       recFullscreen: clearRecFullscreen
           ? null
           : (recFullscreen ?? this.recFullscreen),
+      ssAreaPrintScreen: ssAreaPrintScreen ?? this.ssAreaPrintScreen,
     );
   }
 
@@ -103,6 +107,7 @@ class HotkeySettingsNotifier extends Notifier<HotkeySettings> {
       ssFullscreen: prefs.getHotkey(PreferencesService.keyHotkeySsFullscreen),
       ssArea: prefs.getHotkey(PreferencesService.keyHotkeySsArea),
       ssLong: prefs.getHotkey(PreferencesService.keyHotkeySsLong),
+      ssAreaPrintScreen: prefs.getSsAreaPrintScreen(),
       recFullscreen: prefs.getHotkey(PreferencesService.keyHotkeyRecFullscreen),
     );
 
@@ -175,6 +180,29 @@ class HotkeySettingsNotifier extends Notifier<HotkeySettings> {
         );
       }
     }
+
+    if (settings.ssAreaPrintScreen && _onSsArea != null) {
+      try {
+        await hotKeyManager.register(
+          HotKey(
+            key: PhysicalKeyboardKey.printScreen,
+            modifiers: const [],
+            identifier: 'ss_area_print_screen',
+            scope: HotKeyScope.system,
+          ),
+          keyDownHandler: (_) => _onSsArea!(),
+        );
+      } catch (_) {
+        // Ignore if PrintScreen is locked by OS (e.g. Windows Snipping Tool)
+      }
+    }
+  }
+
+  Future<void> setSsAreaPrintScreen(bool enabled) async {
+    final prefs = ref.read(preferencesServiceProvider);
+    await prefs.setSsAreaPrintScreen(enabled);
+    state = state.copyWith(ssAreaPrintScreen: enabled);
+    await _registerAll(state);
   }
 
   String? updateHotkey(String key, HotkeyInfo info) {

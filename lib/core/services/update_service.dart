@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../models/update_info.dart';
@@ -11,6 +12,10 @@ UpdateService updateService(Ref ref) {
 }
 
 class UpdateService {
+  static bool get isStoreMsix =>
+      Platform.isWindows &&
+      Platform.resolvedExecutable.toLowerCase().contains('windowsapps');
+
   static const String _updateUrl =
       'https://sqa-multitools.pages.dev/version.json';
 

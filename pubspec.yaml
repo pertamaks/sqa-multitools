@@ -111,6 +111,7 @@ dev_dependencies:
 # following page: https://dart.dev/tools/pub/pubspec
 
   state_notifier: any
+  msix: ^3.18.0
 flutter:
 
   # The following line ensures that the Material Icons font is
@@ -160,3 +161,12 @@ flutter:
 dependency_overrides:
   uuid: ^4.5.3
   archive: ^4.5.2
+
+msix_config:
+  display_name: SQA Multitools
+  publisher_display_name: pertamaks_studio
+  identity_name: pertamaksstudio.SQAMultitools
+  publisher: CN=B888AA2B-36E9-46C3-AA73-C792AE52CCE5
+  logo_path: assets/app_icon.png
+  capabilities: internetClient
+  store: true

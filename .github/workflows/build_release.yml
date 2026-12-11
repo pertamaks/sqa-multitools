@@ -57,7 +57,7 @@ jobs:
 
       - name: Build Store MSIX
         if: startsWith(github.ref, 'refs/tags/v')
-        run: dart run msix:create --store
+        run: flutter pub run msix:create --store
 
       - name: Install msstore-cli
         if: startsWith(github.ref, 'refs/tags/v')

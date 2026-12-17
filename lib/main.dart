@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:launch_at_startup/launch_at_startup.dart';
+import 'core/services/windows_startup_service.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -108,13 +109,25 @@ void main(List<String> args) async {
     appPath: Platform.resolvedExecutable,
   );
 
-  // Self-heal the startup path for portable versions
   final intendsToAutoStart = prefs.getBool('auto_start_intent') ?? false;
-  if (intendsToAutoStart) {
-    await launchAtStartup
-        .enable(); // Overwrites OS registry/autostart with current executable path
+  if (await WindowsStartupService.isMsix()) {
+    // MSIX/Store builds use Windows StartupTask API instead of HKCU\...\Run.
+    // Remove any legacy Run registry entry so Windows does not launch stale
+    // versioned WindowsApps executables after a Store update.
+    await launchAtStartup.disable();
+
+    // Migrate previous auto_start_intent if StartupTask is still disabled.
+    if (intendsToAutoStart && !(await WindowsStartupService.isEnabled())) {
+      await WindowsStartupService.requestEnable();
+    }
   } else {
-    await launchAtStartup.disable(); // Cleans up if they disabled it
+    // Self-heal the startup path for portable versions
+    if (intendsToAutoStart) {
+      await launchAtStartup
+          .enable(); // Overwrites OS registry/autostart with current executable path
+    } else {
+      await launchAtStartup.disable(); // Cleans up if they disabled it
+    }
   }
 
   // Run migrations
